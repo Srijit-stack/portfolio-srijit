@@ -1,8 +1,7 @@
 "use client";
 
-import { FormEvent, MouseEvent, useEffect, useState } from "react";
-import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { CustomCursor } from "./custom-cursor";
+import { FormEvent, MouseEvent, useState } from "react";
+import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const portraitUrl = "https://lh3.googleusercontent.com/aida-public/AB6AXuC4Z3gATP5D2Am39l-hgMg9l5f-qIA9RfnZG-F2pN-Kp-BHHArg4-TkV01ApTSBv-jJDED_ZiIKgdMxmS2vCgr1OndkzCxUuA2TqPbelrrKyPvIXrkosQZilDgGtDDdeeVp1rUieluFo-vR3BMSrW6n3kDa1hqOMhdLYTfyFYwTuBxIpmnhA1iU5XxLM3MmzG6WbZM94VWwGCtbK-5mwB5rQngONpoQRAXb-pyG8iKk8ENttmJHGkNEHX-kg2JZaCmni-A";
@@ -12,18 +11,7 @@ function Reveal({ children, delay = 0, className = "" }: { children: React.React
 }
 
 function Background() {
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const x = useSpring(mouseX, { damping: 40, stiffness: 80 });
-  const y = useSpring(mouseY, { damping: 40, stiffness: 80 });
-
-  useEffect(() => {
-    const move = (event: globalThis.MouseEvent) => { mouseX.set(event.clientX); mouseY.set(event.clientY); };
-    window.addEventListener("mousemove", move);
-    return () => window.removeEventListener("mousemove", move);
-  }, [mouseX, mouseY]);
-
-  return <><div className="shader-bg" /><div className="grain-overlay" /><div className="grid-overlay" /><motion.div className="cursor-light" style={{ x: useTransform(x, value => value - 300), y: useTransform(y, value => value - 300) }} /></>;
+  return <><div className="shader-bg" /><div className="grain-overlay" /><div className="grid-overlay" /></>;
 }
 
 const navigation = ["ABOUT", "SKILLS", "PROJECTS", "CONTACT", "CONNECT"];
@@ -98,9 +86,37 @@ function Skills() {
   return <section id="skills" className="section muted-section"><Reveal><SectionLabel number="02">TECHNOLOGY MAP</SectionLabel></Reveal><div className="skill-grid"><SkillCard icon="code" title="PROGRAMMING"><div className="proficiency">{programming.map(([skill, level]) => <div key={skill}><span>{skill}</span><small>{level}</small></div>)}</div></SkillCard><SkillCard icon="psychology" title="AI / ML &amp; DATA"><div className="chips dark-chips">{["TensorFlow", "PyTorch", "Pandas", "NumPy", "OpenCV", "Scikit-Learn"].map(item => <Chip key={item}>{item}</Chip>)}</div></SkillCard><SkillCard icon="router" title="IOT &amp; HARDWARE"><div className="chips dark-chips">{["Arduino", "Raspberry Pi", "Sensors/Actuators", "ESP32"].map(item => <Chip key={item}>{item}</Chip>)}</div></SkillCard></div></section>;
 }
 
-const projects = [{ title: "Smart Solar Tracker", description: "An intelligent solar-panel monitoring system using ESP32-CAM and IoT technology to observe solar panels and identify issues such as leaves, bird droppings and other obstacles that may affect panel performance.", tags: ["ESP32-CAM", "IOT", "COMPUTER VISION", "EMBEDDED SYSTEMS", "PYTHON"], githubUrl: "https://github.com/Srijit-stack" }, { title: "Misha Fashions", description: "A modern e-commerce website for a women&apos;s boutique, combining fashion shopping with an AI-powered chatbot that helps customers communicate their stitching and customization requirements.", tags: ["REACT", "DJANGO", "AI CHATBOT", "E-COMMERCE", "DATABASE"], githubUrl: "https://github.com/Srijit-stack" }, { title: "TRACE", description: "An AI-powered document intelligence and risk analysis platform that processes business documents, extracts obligations and deadlines, identifies potential inconsistencies, and connects findings to supporting evidence to help organizations manage risks and make informed decisions.", tags: ["NEXT.JS", "TYPESCRIPT", "FASTAPI", "PYTHON", "AI/ML", "DOCUMENT INTELLIGENCE"], githubUrl: "https://github.com/Srijit-stack" }];
+const projects: {
+  title: string;
+  description: string;
+  tags: string[];
+  githubUrl: string;
+  achievement?: string;
+}[] = [
+  {
+    title: "Smart Solar Tracker",
+    description: "An intelligent solar-panel monitoring system using ESP32-CAM and IoT technology to observe solar panels and identify issues such as leaves, bird droppings and other obstacles that may affect panel performance.",
+    tags: ["ESP32-CAM", "IOT", "COMPUTER VISION", "EMBEDDED SYSTEMS", "PYTHON"],
+    githubUrl: "https://github.com/Srijit-stack",
+    achievement: "IEEE Conference at IIIT Kurnool"
+  },
+  {
+    title: "Misha Fashions",
+    description: "A modern e-commerce website for a women&apos;s boutique, combining fashion shopping with an AI-powered chatbot that helps customers communicate their stitching and customization requirements.",
+    tags: ["REACT", "DJANGO", "AI CHATBOT", "E-COMMERCE", "DATABASE"],
+    githubUrl: "https://github.com/Srijit-stack"
+  },
+  {
+    title: "TRACE",
+    description: "An AI-powered document intelligence and risk analysis platform that processes business documents, extracts obligations and deadlines, identifies potential inconsistencies, and connects findings to supporting evidence to help organizations manage risks and make informed decisions.",
+    tags: ["NEXT.JS", "TYPESCRIPT", "FASTAPI", "PYTHON", "AI/ML", "DOCUMENT INTELLIGENCE"],
+    githubUrl: "https://github.com/Srijit-stack",
+    achievement: "1st Prize · IGNITRRON 2K26 · 24-Hour National-Level Hackathon"
+  }
+];
+
 function Projects() {
-  return <section id="projects" className="section projects"><Reveal><SectionLabel number="03">PROJECTS I&apos;M WORKING ON</SectionLabel></Reveal><div className="project-list">{projects.map((project, index) => <Reveal key={project.title} delay={index * 0.08}><a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="project"><span className="project-no">{String(index + 1).padStart(2, "0")}</span><div><h3>{project.title}</h3><p>{project.description}</p><div className="project-tags">{project.tags.map((tag, tagIndex) => <span key={tag}>{tag}{tagIndex < project.tags.length - 1 && <b>•</b>}</span>)}</div></div></a></Reveal>)}</div></section>;
+  return <section id="projects" className="section projects"><Reveal><SectionLabel number="03">PROJECTS I&apos;M WORKING ON</SectionLabel></Reveal><div className="project-list">{projects.map((project, index) => <Reveal key={project.title} delay={index * 0.08}><a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="project"><span className="project-no">{String(index + 1).padStart(2, "0")}</span><div><h3>{project.title}</h3><p>{project.description}</p><div className="project-tags">{project.tags.map((tag, tagIndex) => <span key={tag}>{tag}{tagIndex < project.tags.length - 1 && <b>•</b>}</span>)}</div>{project.achievement && <div className="project-achievement">{project.achievement}</div>}</div></a></Reveal>)}</div></section>;
 }
 
 function Contact() {
@@ -141,4 +157,4 @@ const submit = async (event: FormEvent<HTMLFormElement>) => {
 function SocialLink({ icon, name, handle, href }: { icon: string; name: string; handle: string; href: string }) { return <a className="social-link" href={href} target="_blank" rel="noreferrer"><span className="material-symbols-outlined">{icon}</span><div><h3>{name}</h3><small>{handle}</small></div><span className="material-symbols-outlined arrow">arrow_outward</span></a>; }
 function Footer() { return <footer><a className="brand" href="#hero">SRIJIT</a><div><a href="https://github.com/Srijit-stack" target="_blank" rel="noreferrer">GITHUB</a><a href="https://www.linkedin.com/in/srijit-babu" target="_blank" rel="noreferrer">LINKEDIN</a></div><small>© 2024 SRIJIT — DIGITAL STUDIO</small></footer>; }
 
-export function Portfolio() { return <><Background /><Navigation /><main><Hero /><About /><Skills /><Projects /><Contact /></main><Footer /><CustomCursor /></>; }
+export function Portfolio() { return <><Background /><Navigation /><main><Hero /><About /><Skills /><Projects /><Contact /></main><Footer /></>; }
