@@ -2,6 +2,8 @@
 
 import { FormEvent, MouseEvent, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
+import { CinematicLanding } from "./cinematic-landing";
+import { CursorGlow } from "./cursor-glow";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const portraitUrl = "https://lh3.googleusercontent.com/aida-public/AB6AXuC4Z3gATP5D2Am39l-hgMg9l5f-qIA9RfnZG-F2pN-Kp-BHHArg4-TkV01ApTSBv-jJDED_ZiIKgdMxmS2vCgr1OndkzCxUuA2TqPbelrrKyPvIXrkosQZilDgGtDDdeeVp1rUieluFo-vR3BMSrW6n3kDa1hqOMhdLYTfyFYwTuBxIpmnhA1iU5XxLM3MmzG6WbZM94VWwGCtbK-5mwB5rQngONpoQRAXb-pyG8iKk8ENttmJHGkNEHX-kg2JZaCmni-A";
@@ -67,7 +69,6 @@ function Hero() {
       <motion.div className="portrait" style={{ rotateX: springX, rotateY: springY, "--mouse-x": glow.x, "--mouse-y": glow.y } as React.CSSProperties}>
         <img src={portraitUrl} alt="Srijit portrait" />
         <div className="orbit" />
-        <div className="role-badge"><span className="material-symbols-outlined">memory</span>SYSTEMS<br />ENGINEER</div>
       </motion.div>
     </div></Reveal>
   </section>;
@@ -80,10 +81,10 @@ function About() {
   return <section id="about" className="section about"><div className="about-grid"><Reveal><SectionLabel number="01">ABOUT</SectionLabel></Reveal><div className="about-content"><Reveal><h3>I like turning ideas into working systems.</h3><p>My approach blends academic rigor with practical engineering. Whether it&apos;s training a computer vision model or wiring a microcontroller, the goal is always to build something that functions elegantly in the real world.</p></Reveal><Reveal delay={0.12} className="bio-data"><div><small>STUDYING</small><strong>M.Sc. in AI &amp; ML</strong></div><div><small>INSTITUTION</small><strong>CIT</strong></div><div><small>INTERESTED IN</small><div className="chips"><Chip>Computer Vision</Chip><Chip>Embedded Systems</Chip><Chip>Data Engineering</Chip></div></div></Reveal></div></div></section>;
 }
 
-const programming = [["Python", "ADVANCED"], ["C / C++", "INTERMEDIATE"], ["JavaScript", "INTERMEDIATE"], ["SQL", "ADVANCED"]];
+const programming = [["Python", "ADVANCED"], ["C / C++", "INTERMEDIATE"], ["JavaScript", "INTERMEDIATE"], ["HTML", "INTERMEDIATE"], ["SQL", "ADVANCED"]];
 function SkillCard({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) { return <Reveal className="skill-card"><h3><span className="material-symbols-outlined">{icon}</span>{title}</h3>{children}</Reveal>; }
 function Skills() {
-  return <section id="skills" className="section muted-section"><Reveal><SectionLabel number="02">TECHNOLOGY MAP</SectionLabel></Reveal><div className="skill-grid"><SkillCard icon="code" title="PROGRAMMING"><div className="proficiency">{programming.map(([skill, level]) => <div key={skill}><span>{skill}</span><small>{level}</small></div>)}</div></SkillCard><SkillCard icon="psychology" title="AI / ML &amp; DATA"><div className="chips dark-chips">{["TensorFlow", "PyTorch", "Pandas", "NumPy", "OpenCV", "Scikit-Learn"].map(item => <Chip key={item}>{item}</Chip>)}</div></SkillCard><SkillCard icon="router" title="IOT &amp; HARDWARE"><div className="chips dark-chips">{["Arduino", "Raspberry Pi", "Sensors/Actuators", "ESP32"].map(item => <Chip key={item}>{item}</Chip>)}</div></SkillCard></div></section>;
+  return <section id="skills" className="section muted-section"><Reveal><SectionLabel number="02">TECHNOLOGY MAP</SectionLabel></Reveal><div className="skill-grid"><SkillCard icon="code" title="PROGRAMMING"><div className="proficiency">{programming.map(([skill, level]) => <div key={skill}><span>{skill}</span><small>{level}</small></div>)}</div></SkillCard><SkillCard icon="psychology" title="AI &amp; ML"><div className="chips dark-chips">{["Generative AI", "TensorFlow", "PyTorch", "Pandas", "NumPy", "OpenCV", "Scikit-Learn"].map(item => <Chip key={item}>{item}</Chip>)}</div></SkillCard><SkillCard icon="analytics" title="DATA ANALYTICS"><div className="chips dark-chips">{["Excel", "Power BI", "Tableau", "R Language"].map(item => <Chip key={item}>{item}</Chip>)}</div></SkillCard><SkillCard icon="router" title="IOT &amp; HARDWARE"><div className="chips dark-chips">{["Arduino", "Raspberry Pi", "Sensors/Actuators", "ESP32"].map(item => <Chip key={item}>{item}</Chip>)}</div></SkillCard></div></section>;
 }
 
 const projects: {
@@ -157,4 +158,4 @@ const submit = async (event: FormEvent<HTMLFormElement>) => {
 function SocialLink({ icon, name, handle, href }: { icon: string; name: string; handle: string; href: string }) { return <a className="social-link" href={href} target="_blank" rel="noreferrer"><span className="material-symbols-outlined">{icon}</span><div><h3>{name}</h3><small>{handle}</small></div><span className="material-symbols-outlined arrow">arrow_outward</span></a>; }
 function Footer() { return <footer><a className="brand" href="#hero">SRIJIT</a><div><a href="https://github.com/Srijit-stack" target="_blank" rel="noreferrer">GITHUB</a><a href="https://www.linkedin.com/in/srijit-babu" target="_blank" rel="noreferrer">LINKEDIN</a></div><small>© 2024 SRIJIT — DIGITAL STUDIO</small></footer>; }
 
-export function Portfolio() { return <><Background /><Navigation /><main><Hero /><About /><Skills /><Projects /><Contact /></main><Footer /></>; }
+export function Portfolio() { return <><Background /><CursorGlow /><Navigation /><CinematicLanding /><main><Hero /><About /><Skills /><Projects /><Contact /></main><Footer /></>; }
