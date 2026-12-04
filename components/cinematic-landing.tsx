@@ -21,8 +21,8 @@ const VERTEX_SHADER = `
 `;
 
 // Unified dark-purple atmospheric shader:
-// - 0.00 -> 0.32: Pure black + subtle violet aura behind the opening flower
-// - 0.32 -> 0.78: Vibrant organic purple/magenta energy (capped at reference screenshot intensity)
+// - 0.00 -> 0.32: Pure black + subtle violet aura behind the opening mask emblem
+// - 0.32 -> 0.78: Deep obsidian-black + metallic sheen + slow Wakandan vibranium energy waves
 // - 0.78 -> 1.00+: Smoothly settles into a calmer, darker atmospheric background behind the rest of the site
 const PLASMA_FRAGMENT_SHADER = `
   precision highp float;
@@ -88,11 +88,11 @@ const PLASMA_FRAGMENT_SHADER = `
     float p = u_progress;
     float t = u_time;
 
-    // Pure black / near-black base transitioning smoothly into deep dark violet ambient base
-    float settleBase = smoothstep(0.58, 0.90, p);
+    // Pure black / near-black base transitioning smoothly into deep obsidian / dark violet ambient base
+    float settleBase = smoothstep(0.66, 0.92, p);
     vec3 col = mix(vec3(0.0), vec3(0.012, 0.006, 0.022), settleBase);
 
-    // Subtle deep violet aura behind the opening flower (ONLY 0.00 -> 0.32)
+    // Subtle deep violet aura behind the opening emblem video (ONLY 0.00 -> 0.32)
     float flowerAura = 1.0 - smoothstep(0.18, 0.33, p);
     if (flowerAura > 0.005) {
       float cr = length(uv);
@@ -100,17 +100,54 @@ const PLASMA_FRAGMENT_SHADER = `
       col += vec3(0.28, 0.05, 0.55) * aura * flowerAura;
     }
 
-    // Organic Energy Formation -> Controlled Cinematic Purple Blast -> Quiet Continuous Atmosphere
-    // Never scales brighter during scroll; settles smoothly before Hero/photo enters
-    float formIn = smoothstep(0.32, 0.56, p);
-    float settle = smoothstep(0.58, 0.90, p);
-    float blastPeak = formIn * (1.0 - settle * 0.58);
+    // Mid-Scroll Stage (0.30 -> 0.84): Deep Obsidian Metal + Restrained Wakandan Vibranium Energy Waves
+    float wakandaIn = smoothstep(0.30, 0.44, p);
+    float wakandaOut = 1.0 - smoothstep(0.68, 0.86, p);
+    float wakandaVis = wakandaIn * wakandaOut;
 
-    if (formIn > 0.004) {
-      float flowT = t * mix(0.34, 0.16, settle) + min(p, 1.0) * 2.4 + u_scrollDrift * 0.35;
+    if (wakandaVis > 0.004) {
+      // Brushed dark obsidian metallic sheen
+      float microGrain = noise(vec2(pUV.x * 16.0 + u_mouse.x * 0.35, pUV.y * 86.0));
+      float surfaceDepth = fbm(pUV * 1.45 + vec2(t * 0.025, -t * 0.018));
+      vec3 obsidianMetal = mix(
+        vec3(0.010, 0.008, 0.018),
+        vec3(0.032, 0.022, 0.052),
+        surfaceDepth * 0.74 + microGrain * 0.26
+      );
+
+      // Slow traveling vibranium energy wave fronts
+      float w1Pos = fract(t * 0.042 + p * 0.22) * 2.8 - 1.4;
+      float w1Coord = pUV.x * 0.78 + pUV.y * 0.54 + (surfaceDepth - 0.5) * 0.18;
+      float wave1 = exp(-pow((w1Coord - w1Pos) * 4.0, 2.0));
+
+      float w2Pos = fract(t * 0.029 + 0.46 + p * 0.16) * 2.8 - 1.4;
+      float w2Coord = -pUV.x * 0.62 + pUV.y * 0.76 + (microGrain - 0.5) * 0.08;
+      float wave2 = exp(-pow((w2Coord - w2Pos) * 3.5, 2.0)) * 0.72;
+
+      // Subtle low-frequency kinetic shimmer across perimeter
+      float ripple = 0.5 + 0.5 * sin(pUV.y * 5.2 - t * 0.45 + surfaceDepth * 2.8);
+      float edgeWeight = smoothstep(0.20, 0.85, length(pUV));
+
+      // Preserve deep dark obsidian contrast pocket behind centered SRIJIT BABU text
+      float centerDist = length(uv * vec2(0.68, 1.24));
+      float centerQuiet = mix(0.20, 1.0, smoothstep(0.18, 0.62, centerDist));
+
+      float energy = clamp(((wave1 + wave2) * 0.88 + ripple * edgeWeight * 0.14) * centerQuiet, 0.0, 1.0);
+
+      vec3 vibraniumDeep = vec3(0.11, 0.025, 0.24);
+      vec3 vibraniumGlow = vec3(0.32, 0.10, 0.58);
+      vec3 energyCol = mix(vec3(0.0), vibraniumDeep, smoothstep(0.06, 0.52, energy));
+      energyCol = mix(energyCol, vibraniumGlow, smoothstep(0.45, 0.94, energy) * 0.68);
+
+      col += (obsidianMetal + energyCol) * wakandaVis;
+    }
+
+    // Settled Continuous Portfolio Atmosphere (0.66 -> 1.00+): Untouched calm dark-violet backdrop behind normal sections
+    float settle = smoothstep(0.66, 0.92, p);
+    if (settle > 0.004) {
+      float flowT = t * 0.16 + min(p, 1.0) * 2.4 + u_scrollDrift * 0.35;
       vec2 driftUV = pUV + vec2(0.0, u_scrollDrift * 0.10 * settle);
 
-      // Two-stage Cartesian domain warping (organic plasma clouds, no flower/sunburst symmetry)
       vec2 q = vec2(
         fbm(driftUV * 1.65 + vec2(flowT * 0.24, -flowT * 0.18)),
         fbm(driftUV * 1.65 + vec2(5.2, 1.3) + vec2(-flowT * 0.20, flowT * 0.26))
@@ -121,85 +158,50 @@ const PLASMA_FRAGMENT_SHADER = `
       );
 
       vec2 warped = driftUV + (w - 0.5) * 0.56 + (q - 0.5) * 0.30;
-
-      // Four asymmetric plasma masses + gentle wide coverage once settled behind normal sections
-      float expand = mix(0.24, 0.60, formIn) + 0.38 * settle;
-      float dLeft  = length((warped - vec2(-0.48,  0.08)) * vec2(0.85, 1.15));
-      float dRight = length((warped - vec2( 0.50, -0.06)) * vec2(0.85, 1.15));
-      float dTop   = length((warped - vec2(-0.14,  0.42)) * vec2(1.1, 0.85));
-      float dBot   = length((warped - vec2( 0.18, -0.44)) * vec2(1.05, 0.85));
-
-      float mLeft  = exp(-dLeft  * dLeft  / (expand * 0.54));
-      float mRight = exp(-dRight * dRight / (expand * 0.56));
-      float mTop   = exp(-dTop   * dTop   / (expand * 0.44));
-      float mBot   = exp(-dBot   * dBot   / (expand * 0.46));
-
       float cloudField = fbm(warped * 2.75 + vec2(flowT * 0.20, -flowT * 0.16));
       float smokeDetail = fbm(warped * 4.8 - w * 2.2 + vec2(-flowT * 0.24, flowT * 0.20));
       float sharpPlasma = pow(clamp(ridgeFbm(warped * 3.5 + q * 1.9 - vec2(flowT * 0.22)), 0.0, 1.0), 1.85);
 
-      float massUnion = clamp((mLeft + mRight + mTop * 0.82 + mBot * 0.82) * 0.72, 0.0, 1.15);
-      massUnion = mix(massUnion, 0.48 + 0.38 * cloudField, settle * 0.72);
-
+      float massUnion = 0.48 + 0.38 * cloudField;
       float shadowPockets = smoothstep(0.24, 0.80, smokeDetail);
-      float density = massUnion * (0.42 + 0.52 * cloudField + 0.36 * sharpPlasma * (1.0 - settle * 0.60));
-      density *= mix(0.85, 0.44, settle);
+      float density = massUnion * (0.42 + 0.52 * cloudField + 0.14 * sharpPlasma) * 0.44;
 
-      // Keep central text & photo region darker & readable
       float centerDist = length(uv * vec2(0.70, 1.18));
       float centerReadability = mix(0.24, 1.0, smoothstep(0.14, 0.60, centerDist));
-      centerReadability = mix(centerReadability, 0.62, settle * 0.7);
+      centerReadability = mix(centerReadability, 0.62, 0.7);
       float d = clamp(density * centerReadability, 0.0, 1.0);
 
-      // Controlled mix-based palette: NO additive neon pink/white blowouts
       vec3 deepViolet       = vec3(0.06, 0.010, 0.14);
       vec3 darkPurple       = vec3(0.16, 0.025, 0.34);
       vec3 richPurple       = vec3(0.30, 0.055, 0.56);
       vec3 controlledPurple = vec3(0.45, 0.12,  0.74);
-      vec3 subtleMagenta    = vec3(0.56, 0.13,  0.64);
 
-      vec3 blastCol = vec3(0.0);
-      blastCol = mix(blastCol, deepViolet,       smoothstep(0.02, 0.22, d));
-      blastCol = mix(blastCol, darkPurple,       smoothstep(0.18, 0.42, d));
-      blastCol = mix(blastCol, richPurple,       smoothstep(0.36, 0.64, d) * (0.75 + 0.25 * shadowPockets));
-      blastCol = mix(blastCol, controlledPurple, smoothstep(0.55, 0.84, d) * (1.0 - settle * 0.65));
-      blastCol = mix(blastCol, subtleMagenta,    smoothstep(0.70, 0.98, d * (0.65 + 0.45 * sharpPlasma)) * 0.55 * (1.0 - settle * 0.85));
+      vec3 settledCol = vec3(0.0);
+      settledCol = mix(settledCol, deepViolet,       smoothstep(0.02, 0.22, d));
+      settledCol = mix(settledCol, darkPurple,       smoothstep(0.18, 0.42, d));
+      settledCol = mix(settledCol, richPurple,       smoothstep(0.36, 0.64, d) * (0.75 + 0.25 * shadowPockets));
+      settledCol = mix(settledCol, controlledPurple, smoothstep(0.55, 0.84, d) * 0.35);
 
-      blastCol *= mix(0.52, 1.04, shadowPockets);
-      col += blastCol * blastPeak;
+      settledCol *= mix(0.52, 1.04, shadowPockets);
+      col += settledCol * (0.42 * settle);
     }
 
     // Subtle dark outer framing (gentler once settled into normal sections)
     float outerBlack = smoothstep(1.42, 0.42, length(uv * vec2(0.74, 0.94)));
-    col *= mix(mix(0.08, 0.45, settleBase), 1.0, outerBlack);
+    col *= mix(mix(0.10, 0.45, settleBase), 1.0, outerBlack);
 
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
-interface EnergyTendril {
-  originX: number;
-  originY: number;
-  dirAngle: number;
-  length: number;
-  curve: number;
-  thickness: number;
-  speed: number;
-  phase: number;
-  magenta: boolean;
-}
-
-interface OrganicShard {
+interface WakandanGlyph {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
-  rot: number;
-  rotSpeed: number;
   size: number;
-  aspect: number;
-  alpha: number;
-  magenta: boolean;
+  rot: number;
+  period: number;
+  phase: number;
+  variant: 0 | 1 | 2;
 }
 
 interface OrganicParticle {
@@ -217,9 +219,96 @@ function clamp01(v: number) {
   return Math.min(1, Math.max(0, v));
 }
 
+function mix(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
+
 function smoothstep(edge0: number, edge1: number, x: number) {
   const t = clamp01((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
+}
+
+function drawWakandanGlyph(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  rot: number,
+  variant: 0 | 1 | 2,
+  alpha: number,
+  dpr: number
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.lineWidth = Math.max(0.8, dpr * 0.9);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = `rgba(178, 134, 248, ${alpha})`;
+
+  if (variant === 0) {
+    // Wakandan triangle-diamond vibranium seal
+    ctx.beginPath();
+    ctx.moveTo(0, -radius);
+    ctx.lineTo(radius * 0.866, radius * 0.5);
+    ctx.lineTo(-radius * 0.866, radius * 0.5);
+    ctx.closePath();
+    ctx.stroke();
+
+    const r2 = radius * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(0, -r2);
+    ctx.lineTo(r2 * 0.65, 0);
+    ctx.lineTo(0, r2);
+    ctx.lineTo(-r2 * 0.65, 0);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 1.18);
+    ctx.lineTo(0, -radius * 0.68);
+    ctx.moveTo(0, radius * 0.55);
+    ctx.lineTo(0, radius * 0.92);
+    ctx.stroke();
+  } else if (variant === 1) {
+    // Nested architectural chevrons with horizontal trace ticks
+    for (let k = 0; k < 3; k++) {
+      const s = radius * (1 - k * 0.28);
+      const yOff = (k - 1) * radius * 0.24;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.72, yOff + s * 0.36);
+      ctx.lineTo(0, yOff - s * 0.36);
+      ctx.lineTo(s * 0.72, yOff + s * 0.36);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-radius * 1.05, 0);
+    ctx.lineTo(-radius * 0.68, 0);
+    ctx.moveTo(radius * 0.68, 0);
+    ctx.lineTo(radius * 1.05, 0);
+    ctx.stroke();
+  } else {
+    // Segmented hexagon frame with inner cross-diamond
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a0 = (k / 6) * Math.PI * 2 + 0.14;
+      const a1 = ((k + 1) / 6) * Math.PI * 2 - 0.14;
+      ctx.moveTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
+      ctx.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
+    }
+    ctx.stroke();
+
+    const rIn = radius * 0.36;
+    ctx.beginPath();
+    ctx.moveTo(0, -rIn);
+    ctx.lineTo(rIn, 0);
+    ctx.lineTo(0, rIn);
+    ctx.lineTo(-rIn, 0);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.restore();
 }
 
 function compileShader(gl: WebGLRenderingContext, type: number, source: string) {
@@ -349,59 +438,32 @@ export function CinematicLanding() {
 
     const ctx = detailCanvas.getContext("2d");
 
-    // 1. Organic Perimeter Energy Tendrils (0.34 -> 0.92 during blast, fades out when settled)
-    const tendrilCount = isMobile ? 10 : 20;
-    const energyTendrils: EnergyTendril[] = Array.from({ length: tendrilCount }, (_, i) => {
-      const side = i % 4;
-      const originX = side === 0 ? -0.05 : side === 1 ? 1.05 : 0.15 + Math.random() * 0.7;
-      const originY = side === 2 ? -0.05 : side === 3 ? 1.05 : 0.15 + Math.random() * 0.7;
-      const targetX = 0.5 + (Math.random() - 0.5) * 0.55;
-      const targetY = 0.5 + (Math.random() - 0.5) * 0.55;
-      const dirAngle = Math.atan2(targetY - originY, targetX - originX);
+    // 1. Faint Off-Center Wakandan Geometric Symbols (0.30 -> 0.84, kept strictly outside central text)
+    const desktopGlyphAnchors: Array<{ x: number; y: number; size: number; rot: number; period: number; phase: number; variant: 0 | 1 | 2 }> = [
+      { x: 0.14, y: 0.24, size: 22, rot: 0, period: 13, phase: 0.08, variant: 0 },
+      { x: 0.86, y: 0.26, size: 24, rot: Math.PI / 6, period: 15, phase: 0.34, variant: 1 },
+      { x: 0.12, y: 0.72, size: 20, rot: -Math.PI / 6, period: 14, phase: 0.62, variant: 2 },
+      { x: 0.88, y: 0.74, size: 22, rot: 0, period: 16, phase: 0.85, variant: 0 },
+      { x: 0.24, y: 0.50, size: 18, rot: Math.PI / 4, period: 12, phase: 0.48, variant: 1 },
+      { x: 0.76, y: 0.48, size: 18, rot: -Math.PI / 4, period: 14, phase: 0.18, variant: 2 },
+      { x: 0.34, y: 0.16, size: 16, rot: 0, period: 17, phase: 0.72, variant: 2 },
+      { x: 0.66, y: 0.84, size: 16, rot: 0, period: 15, phase: 0.41, variant: 1 },
+    ];
+    const wakandanGlyphs: WakandanGlyph[] = (
+      isMobile ? desktopGlyphAnchors.slice(0, 4) : desktopGlyphAnchors
+    ).map((g) => ({ ...g }));
 
-      return {
-        originX,
-        originY,
-        dirAngle,
-        length: 0.28 + Math.random() * 0.34,
-        curve: (Math.random() > 0.5 ? 1 : -1) * (0.22 + Math.random() * 0.38),
-        thickness: (isMobile ? 2.5 : 4) + Math.random() * 4,
-        speed: 0.5 + Math.random() * 0.7,
-        phase: Math.random() * Math.PI * 2,
-        magenta: i % 2 === 0,
-      };
-    });
-
-    // 3. Asymmetric Drifting Crystalline Fragments (0.34 -> 0.92 during blast, fades out when settled)
-    const shardCount = isMobile ? 16 : 38;
-    const organicShards: OrganicShard[] = Array.from({ length: shardCount }, (_, i) => {
-      const edgeAngle = (i / shardCount) * Math.PI * 2;
-      const startR = 0.24 + Math.random() * 0.32;
-      return {
-        x: 0.5 + Math.cos(edgeAngle) * startR,
-        y: 0.5 + Math.sin(edgeAngle) * startR * 0.85,
-        vx: Math.cos(edgeAngle + (Math.random() - 0.5) * 0.8) * (0.04 + Math.random() * 0.08),
-        vy: Math.sin(edgeAngle + (Math.random() - 0.5) * 0.8) * (0.04 + Math.random() * 0.08),
-        rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.9,
-        size: (isMobile ? 5 : 7) + Math.random() * (isMobile ? 9 : 15),
-        aspect: 0.2 + Math.random() * 0.3,
-        alpha: 0.38 + Math.random() * 0.52,
-        magenta: i % 2 === 0,
-      };
-    });
-
-    // 4. Subtle Continuous Atmospheric Particles (brighter in blast, quiet & sparse across normal sections)
-    const particleCount = isMobile ? 65 : 165;
+    // 2. Subtle Floating Vibranium Particles (restrained count & gentle drift, quiet near center text)
+    const particleCount = isMobile ? 42 : 95;
     const particles: OrganicParticle[] = Array.from({ length: particleCount }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      vx: (Math.random() - 0.5) * 0.05,
-      vy: (Math.random() - 0.5) * 0.05,
+      vx: (Math.random() - 0.5) * 0.018,
+      vy: -(0.012 + Math.random() * 0.026),
       phase: Math.random() * Math.PI * 2,
-      size: 0.65 + Math.random() * 1.4,
-      alpha: 0.28 + Math.random() * 0.55,
-      tone: i % 6 === 0 ? 0 : i % 2 === 0 ? 2 : 1,
+      size: 0.65 + Math.random() * 1.15,
+      alpha: 0.26 + Math.random() * 0.44,
+      tone: i % 5 === 0 ? 0 : i % 2 === 0 ? 2 : 1,
     }));
 
     const resize = () => {
@@ -437,7 +499,7 @@ export function CinematicLanding() {
       st.smoothMouseY += (st.mouseY - st.smoothMouseY) * Math.min(1, dt * 5);
 
       const p = st.current;
-      const settle = smoothstep(0.58, 0.90, p);
+      const settle = smoothstep(0.66, 0.92, p);
 
       // Update DOM editorial layers cleanly based strictly on scroll progress p
       const idAlpha = 1 - smoothstep(0.16, 0.32, p);
@@ -506,100 +568,146 @@ export function CinematicLanding() {
           ctx.fillRect(0, 0, w, h);
         }
 
-        // STAGE 2 (0.34 -> 0.86): SUBTLE ORGANIC PERIMETER TENDRILS & SHARDS
-        const orgIn = smoothstep(0.34, 0.56, p);
-        const orgOut = 1 - smoothstep(0.66, 0.88, p);
-        const orgVis = orgIn * orgOut;
+        // STAGE 2 (0.30 -> 0.84): WAKANDAN GEOMETRIC VIBRANIUM LATTICE, PULSES & FAINT SYMBOLS
+        const wakandaIn = smoothstep(0.30, 0.44, p);
+        const wakandaOut = 1 - smoothstep(0.68, 0.86, p);
+        const wakandaVis = wakandaIn * wakandaOut;
 
-        if (orgVis > 0.01) {
-          for (const tr of energyTendrils) {
-            const curl = Math.sin(elapsed * tr.speed + tr.phase + p * 4.5) * 0.25;
-            const reach = tr.length * minDim * (0.45 + 0.7 * orgIn);
-            const sx = tr.originX * w + st.smoothMouseX * 10 * dpr;
-            const sy = tr.originY * h - st.smoothMouseY * 10 * dpr;
-            const a = tr.dirAngle + curl * 0.45;
-            const ex = sx + Math.cos(a) * reach;
-            const ey = sy + Math.sin(a) * reach;
+        if (wakandaVis > 0.01) {
+          const cell = (isMobile ? 74 : 92) * dpr;
+          const rowH = cell * 0.8660254;
+          const parX = st.smoothMouseX * 8 * dpr;
+          const parY = -st.smoothMouseY * 8 * dpr;
+          const cols = Math.ceil(w / cell) + 2;
+          const rows = Math.ceil(h / rowH) + 2;
+          const startX = -cell + (parX % cell);
+          const startY = -rowH + (parY % rowH);
 
-            const perpX = -Math.sin(a);
-            const perpY = Math.cos(a);
-            const c1x = sx + Math.cos(a) * reach * 0.42 + perpX * reach * tr.curve;
-            const c1y = sy + Math.sin(a) * reach * 0.42 + perpY * reach * tr.curve;
-            const c2x = sx + Math.cos(a) * reach * 0.78 - perpX * reach * tr.curve * 0.6;
-            const c2y = sy + Math.sin(a) * reach * 0.78 - perpY * reach * tr.curve * 0.6;
+          const w1Pos = ((elapsed * 0.042 + p * 0.22) % 1) * 2.8 - 1.4;
+          const w2Pos = ((elapsed * 0.029 + 0.46 + p * 0.16) % 1) * 2.8 - 1.4;
 
-            ctx.beginPath();
-            ctx.moveTo(sx, sy);
-            ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
-            ctx.lineWidth = tr.thickness * dpr * 0.35;
-            ctx.lineCap = "round";
-            ctx.strokeStyle = tr.magenta
-              ? `rgba(182, 74, 210, ${0.24 * orgVis})`
-              : `rgba(148, 86, 228, ${0.26 * orgVis})`;
-            ctx.stroke();
+          const waveAt = (sx: number, sy: number) => {
+            const nx = (sx - w * 0.5) / minDim;
+            const ny = (sy - h * 0.5) / minDim;
+            const c1 = nx * 0.78 + ny * 0.54;
+            const c2 = -nx * 0.62 + ny * 0.76;
+            const v1 = Math.exp(-Math.pow((c1 - w1Pos) * 3.8, 2));
+            const v2 = Math.exp(-Math.pow((c2 - w2Pos) * 3.4, 2)) * 0.8;
+            return clamp01(v1 + v2);
+          };
 
-            ctx.lineWidth = Math.max(0.65, 0.85 * dpr);
-            ctx.strokeStyle = `rgba(214, 188, 248, ${0.28 * orgVis})`;
-            ctx.stroke();
-          }
-
-          for (const sh of organicShards) {
-            const driftT = elapsed * 0.16 + p * 2.4;
-            const sx = ((sh.x + sh.vx * driftT + 1.5) % 1.0) * w;
-            const sy = ((sh.y + sh.vy * driftT + 1.5) % 1.0) * h;
-
+          const centerQuietAt = (sx: number, sy: number) => {
             const dxN = (sx - w * 0.5) / w;
             const dyN = (sy - h * 0.5) / h;
-            const centerClear = smoothstep(0.14, 0.34, Math.hypot(dxN, dyN));
-            const alpha = sh.alpha * orgVis * centerClear * 0.65;
-            if (alpha <= 0.02) continue;
+            return smoothstep(0.14, 0.42, Math.hypot(dxN * 1.35, dyN * 1.85));
+          };
 
-            const len = sh.size * dpr;
-            const wid = len * sh.aspect;
+          // Pass 1: Etched dark metallic obsidian isometric weave (single batched stroke)
+          ctx.beginPath();
+          for (let r = 0; r < rows; r++) {
+            const y0 = startY + r * rowH;
+            const y1 = y0 + rowH;
+            const xOffset = (r % 2) * (cell * 0.5);
+            for (let c = 0; c < cols; c++) {
+              const x0 = startX + c * cell + xOffset;
+              const xMid = x0 + cell * 0.5;
+              const x1 = x0 + cell;
+              // Isometric chevron & diamond frame seams
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(x1, y0);
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(xMid, y1);
+              ctx.moveTo(x1, y0);
+              ctx.lineTo(xMid, y1);
+            }
+          }
+          ctx.lineWidth = Math.max(0.6, 0.75 * dpr);
+          ctx.strokeStyle = `rgba(124, 96, 176, ${0.075 * wakandaVis})`;
+          ctx.stroke();
 
-            ctx.save();
-            ctx.translate(sx, sy);
-            ctx.rotate(sh.rot + elapsed * sh.rotSpeed + p * 1.6);
+          // Pass 2: Restrained vibranium purple glow illuminating lattice segments as waves pass
+          const litNodes: Array<{ x: number; y: number; a: number }> = [];
+          ctx.lineCap = "round";
+
+          for (let r = 0; r < rows; r++) {
+            const y0 = startY + r * rowH;
+            const y1 = y0 + rowH;
+            const yMid = (y0 + y1) * 0.5;
+            const xOffset = (r % 2) * (cell * 0.5);
+            for (let c = 0; c < cols; c++) {
+              const x0 = startX + c * cell + xOffset;
+              const xMid = x0 + cell * 0.5;
+              const x1 = x0 + cell;
+
+              const cProtect = centerQuietAt(xMid, yMid);
+              const edgeFade = 1 - smoothstep(0.55, 0.98, Math.hypot((xMid - w * 0.5) / w, (yMid - h * 0.5) / h) * 1.15);
+              const pulse = waveAt(xMid, yMid) * (0.28 + 0.72 * cProtect) * (0.35 + 0.65 * edgeFade);
+              if (pulse < 0.16) continue;
+
+              const segAlpha = (pulse - 0.16) * 0.34 * wakandaVis;
+              ctx.beginPath();
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(xMid, y1);
+              ctx.lineTo(x1, y0);
+              if ((r + c) % 3 === 0) {
+                ctx.moveTo(x0, y0);
+                ctx.lineTo(x1, y0);
+              }
+              ctx.lineWidth = Math.max(0.85, 1.05 * dpr);
+              ctx.strokeStyle = `rgba(162, 102, 255, ${segAlpha})`;
+              ctx.stroke();
+
+              if (pulse > 0.42 && (r + c) % 2 === 0 && cProtect > 0.35) {
+                litNodes.push({ x: xMid, y: y1, a: (pulse - 0.42) * 0.48 * wakandaVis });
+              }
+            }
+          }
+
+          for (const nd of litNodes) {
+            ctx.fillStyle = `rgba(216, 184, 255, ${nd.a})`;
             ctx.beginPath();
-            ctx.moveTo(0, -len);
-            ctx.lineTo(wid, 0.14 * len);
-            ctx.lineTo(0, len * 0.75);
-            ctx.lineTo(-wid * 0.85, -0.1 * len);
-            ctx.closePath();
-            ctx.fillStyle = sh.magenta
-              ? `rgba(138, 42, 168, ${alpha * 0.38})`
-              : `rgba(92, 34, 148, ${alpha * 0.42})`;
+            ctx.arc(nd.x, nd.y, 1.35 * dpr, 0, Math.PI * 2);
             ctx.fill();
-            ctx.lineWidth = Math.max(0.75, 0.9 * dpr);
-            ctx.strokeStyle = sh.magenta
-              ? `rgba(216, 172, 238, ${alpha * 0.72})`
-              : `rgba(186, 154, 235, ${alpha * 0.70})`;
-            ctx.stroke();
-            ctx.restore();
+          }
+
+          // Pass 3: Very faint Wakandan geometric symbols that appear and fade out gradually
+          for (const g of wakandanGlyphs) {
+            const gx = g.x * w + parX * 0.65;
+            const gy = g.y * h + parY * 0.65;
+            const cycle = Math.sin(((elapsed / g.period + g.phase) % 1) * Math.PI * 2);
+            const breathe = cycle > 0 ? Math.pow(cycle, 1.55) : 0;
+            const waveBoost = waveAt(gx, gy) * 0.35;
+            const gAlpha = (0.04 + 0.15 * breathe + 0.12 * waveBoost) * wakandaVis;
+            if (gAlpha <= 0.02) continue;
+
+            drawWakandanGlyph(ctx, gx, gy, g.size * dpr, g.rot, g.variant, gAlpha, dpr);
           }
         }
 
-        // Subtle continuous atmospheric particles (quiet during opening & settled normal sections)
+        // Subtle floating vibranium particles (restrained, dimmed inside central text zone)
         const particleMaster =
           p < 0.34
-            ? 0.24 * (1 - p * 0.4)
-            : (orgIn * (1 - settle * 0.68) + settle * 0.24) * 0.88;
+            ? 0.22 * (1 - p * 0.4)
+            : wakandaVis * 0.85 + settle * 0.22;
         if (particleMaster > 0.01) {
           for (const pt of particles) {
-            const swirlX = Math.sin(elapsed * 0.28 + pt.phase + p * 2.5) * 0.035;
-            const swirlY = Math.cos(elapsed * 0.24 + pt.phase + p * 2.1) * 0.035;
-            const px = ((pt.x + pt.vx * (elapsed * 0.4 + p * 2.8) + swirlX + 2.0) % 1.0) * w;
-            const py = ((pt.y + pt.vy * (elapsed * 0.4 + p * 2.8) - st.scrollYNorm * 0.18 + swirlY + 4.0) % 1.0) * h;
+            const swayX = Math.sin(elapsed * 0.32 + pt.phase + p * 1.8) * 0.016;
+            const swayY = Math.cos(elapsed * 0.26 + pt.phase + p * 1.4) * 0.014;
+            const px = ((pt.x + pt.vx * elapsed + swayX + 2.0) % 1.0) * w;
+            const py = ((pt.y + pt.vy * elapsed - st.scrollYNorm * 0.16 + swayY + 4.0) % 1.0) * h;
 
-            const alpha = pt.alpha * particleMaster;
+            const dxN = (px - w * 0.5) / w;
+            const dyN = (py - h * 0.5) / h;
+            const centerFade = mix(0.24, 1.0, smoothstep(0.12, 0.36, Math.hypot(dxN * 1.25, dyN * 1.7)));
+            const alpha = pt.alpha * particleMaster * mix(1.0, centerFade, wakandaVis);
             if (alpha <= 0.02) continue;
 
             ctx.fillStyle =
               pt.tone === 0
-                ? `rgba(246, 244, 250, ${alpha})`
+                ? `rgba(242, 238, 252, ${alpha * 0.88})`
                 : pt.tone === 2
-                  ? `rgba(216, 110, 232, ${alpha * (1 - settle * 0.45)})`
-                  : `rgba(167, 118, 240, ${alpha})`;
+                  ? `rgba(192, 132, 252, ${alpha * 0.92})`
+                  : `rgba(147, 92, 240, ${alpha})`;
             ctx.beginPath();
             ctx.arc(px, py, pt.size * dpr, 0, Math.PI * 2);
             ctx.fill();
