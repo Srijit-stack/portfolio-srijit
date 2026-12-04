@@ -177,25 +177,6 @@ const PLASMA_FRAGMENT_SHADER = `
   }
 `;
 
-interface Petal {
-  angle: number;
-  length: number;
-  width: number;
-  curve: number;
-  wobbleSpeed: number;
-  phase: number;
-  silverEdge: boolean;
-}
-
-interface CoreFacet {
-  angle: number;
-  dist: number;
-  len: number;
-  wid: number;
-  rot: number;
-  bright: number;
-}
-
 interface EnergyTendril {
   originX: number;
   originY: number;
@@ -258,6 +239,7 @@ export function CinematicLanding() {
   const plasmaCanvasRef = useRef<HTMLCanvasElement>(null);
   const detailCanvasRef = useRef<HTMLCanvasElement>(null);
   const identityRef = useRef<HTMLDivElement>(null);
+  const emblemVideoRef = useRef<HTMLVideoElement>(null);
   const midCopyRef = useRef<HTMLDivElement>(null);
   const scrollHintRef = useRef<HTMLDivElement>(null);
 
@@ -367,29 +349,7 @@ export function CinematicLanding() {
 
     const ctx = detailCanvas.getContext("2d");
 
-    // 1. Opening Flower Sculpture Data (ONLY drawn for progress < 0.34)
-    const petalCount = isMobile ? 16 : 30;
-    const petals: Petal[] = Array.from({ length: petalCount }, (_, i) => ({
-      angle: (i / petalCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22,
-      length: 0.14 + Math.random() * 0.14,
-      width: (isMobile ? 4.5 : 6.5) + Math.random() * (isMobile ? 4.5 : 8.5),
-      curve: (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.5),
-      wobbleSpeed: 0.65 + Math.random() * 0.85,
-      phase: Math.random() * Math.PI * 2,
-      silverEdge: i % 3 !== 0,
-    }));
-
-    const facetCount = isMobile ? 7 : 11;
-    const coreFacets: CoreFacet[] = Array.from({ length: facetCount }, (_, i) => ({
-      angle: (i / facetCount) * Math.PI * 2 + 0.15,
-      dist: 0.014 + Math.random() * 0.028,
-      len: 0.032 + Math.random() * 0.032,
-      wid: 0.013 + Math.random() * 0.014,
-      rot: Math.random() * Math.PI,
-      bright: 0.5 + Math.random() * 0.5,
-    }));
-
-    // 2. Organic Perimeter Energy Tendrils (0.34 -> 0.92 during blast, fades out when settled)
+    // 1. Organic Perimeter Energy Tendrils (0.34 -> 0.92 during blast, fades out when settled)
     const tendrilCount = isMobile ? 10 : 20;
     const energyTendrils: EnergyTendril[] = Array.from({ length: tendrilCount }, (_, i) => {
       const side = i % 4;
@@ -480,12 +440,30 @@ export function CinematicLanding() {
       const settle = smoothstep(0.58, 0.90, p);
 
       // Update DOM editorial layers cleanly based strictly on scroll progress p
+      const idAlpha = 1 - smoothstep(0.16, 0.32, p);
       if (identityRef.current) {
-        const idAlpha = 1 - smoothstep(0.16, 0.32, p);
         const idScale = 1 + smoothstep(0.16, 0.34, p) * 0.06;
         identityRef.current.style.opacity = `${idAlpha}`;
         identityRef.current.style.transform = `scale(${idScale})`;
         identityRef.current.style.visibility = idAlpha <= 0.01 ? "hidden" : "visible";
+      }
+
+      const emblemVideo = emblemVideoRef.current;
+      if (emblemVideo && emblemVideo.readyState >= 1) {
+        if (!emblemVideo.muted) emblemVideo.muted = true;
+        if (reducedMotion) {
+          if (!emblemVideo.paused) emblemVideo.pause();
+          if (Math.abs(emblemVideo.currentTime - 4.27) > 0.05) emblemVideo.currentTime = 4.27;
+        } else if (idAlpha > 0.01) {
+          if (emblemVideo.currentTime < 4.25 || emblemVideo.currentTime >= 7.12) {
+            emblemVideo.currentTime = 4.27;
+          }
+          if (emblemVideo.paused) {
+            void emblemVideo.play().catch(() => {});
+          }
+        } else if (!emblemVideo.paused) {
+          emblemVideo.pause();
+        }
       }
 
       if (midCopyRef.current) {
@@ -520,105 +498,12 @@ export function CinematicLanding() {
         const w = detailCanvas.width;
         const h = detailCanvas.height;
         const minDim = Math.min(w, h);
-        const cx = w * 0.5 + st.smoothMouseX * 14 * dpr;
-        const cy = h * 0.5 - st.smoothMouseY * 14 * dpr;
 
         ctx.clearRect(0, 0, w, h);
 
         if (!gl) {
           ctx.fillStyle = "#030206";
           ctx.fillRect(0, 0, w, h);
-        }
-
-        // STAGE 1 ONLY (0.00 -> 0.34): THE FLOWER SCULPTURE
-        const flowerAlpha = 1 - smoothstep(0.18, 0.34, p);
-        if (flowerAlpha > 0.005) {
-          const flowerScale = 1 - smoothstep(0.18, 0.34, p) * 0.38;
-
-          for (const petal of petals) {
-            const wobble = Math.sin(elapsed * petal.wobbleSpeed + petal.phase) * 0.12;
-            const a = petal.angle + elapsed * 0.05 + wobble * 0.3;
-            const len = petal.length * minDim * flowerScale;
-            const baseW = petal.width * dpr * flowerScale;
-
-            const dirX = Math.cos(a);
-            const dirY = Math.sin(a);
-            const perpX = -dirY;
-            const perpY = dirX;
-
-            const startX = cx + dirX * (minDim * 0.016);
-            const startY = cy + dirY * (minDim * 0.016);
-            const tipX = cx + dirX * len + perpX * len * petal.curve * 0.52;
-            const tipY = cy + dirY * len + perpY * len * petal.curve * 0.52;
-
-            const c1x = cx + dirX * len * 0.42 + perpX * len * petal.curve * 0.34;
-            const c1y = cy + dirY * len * 0.42 + perpY * len * petal.curve * 0.34;
-            const c2x = cx + dirX * len * 0.78 - perpX * len * petal.curve * 0.18;
-            const c2y = cy + dirY * len * 0.78 - perpY * len * petal.curve * 0.18;
-
-            ctx.beginPath();
-            ctx.moveTo(startX + perpX * baseW, startY + perpY * baseW);
-            ctx.bezierCurveTo(
-              c1x + perpX * baseW * 0.62,
-              c1y + perpY * baseW * 0.62,
-              c2x + perpX * baseW * 0.2,
-              c2y + perpY * baseW * 0.2,
-              tipX,
-              tipY
-            );
-            ctx.bezierCurveTo(
-              c2x - perpX * baseW * 0.18,
-              c2y - perpY * baseW * 0.18,
-              c1x - perpX * baseW * 0.52,
-              c1y - perpY * baseW * 0.52,
-              startX - perpX * baseW * 0.85,
-              startY - perpY * baseW * 0.85
-            );
-            ctx.closePath();
-
-            ctx.fillStyle = `rgba(8, 4, 14, ${0.95 * flowerAlpha})`;
-            ctx.fill();
-
-            ctx.beginPath();
-            ctx.moveTo(startX + perpX * baseW, startY + perpY * baseW);
-            ctx.bezierCurveTo(
-              c1x + perpX * baseW * 0.62,
-              c1y + perpY * baseW * 0.62,
-              c2x + perpX * baseW * 0.2,
-              c2y + perpY * baseW * 0.2,
-              tipX,
-              tipY
-            );
-            ctx.lineWidth = Math.max(0.85, 1.15 * dpr);
-            ctx.strokeStyle = petal.silverEdge
-              ? `rgba(255, 255, 255, ${0.88 * flowerAlpha})`
-              : `rgba(192, 132, 252, ${0.82 * flowerAlpha})`;
-            ctx.stroke();
-          }
-
-          for (const facet of coreFacets) {
-            const fa = facet.angle + elapsed * 0.07;
-            const fx = cx + Math.cos(fa) * facet.dist * minDim * flowerScale;
-            const fy = cy + Math.sin(fa) * facet.dist * minDim * flowerScale;
-            const fl = facet.len * minDim * flowerScale;
-            const fw = facet.wid * minDim * flowerScale;
-
-            ctx.save();
-            ctx.translate(fx, fy);
-            ctx.rotate(facet.rot + fa);
-            ctx.beginPath();
-            ctx.moveTo(0, -fl);
-            ctx.lineTo(fw, 0.1 * fl);
-            ctx.lineTo(0, fl * 0.82);
-            ctx.lineTo(-fw * 0.85, -0.08 * fl);
-            ctx.closePath();
-            ctx.fillStyle = `rgba(107, 33, 168, ${0.65 * facet.bright * flowerAlpha})`;
-            ctx.fill();
-            ctx.lineWidth = Math.max(0.8, 1.0 * dpr);
-            ctx.strokeStyle = `rgba(233, 213, 255, ${0.75 * flowerAlpha})`;
-            ctx.stroke();
-            ctx.restore();
-          }
         }
 
         // STAGE 2 (0.34 -> 0.86): SUBTLE ORGANIC PERIMETER TENDRILS & SHARDS
@@ -748,13 +633,27 @@ export function CinematicLanding() {
       {/* Scroll-Driven Cinematic Landing Section */}
       <section ref={sectionRef} className="cinematic-section" aria-label="Cinematic showcase">
         <div className="cinematic-sticky">
-          {/* First State Only (0% -> 32%): SRIJIT left of flower, BABU right & slightly lower */}
+          {/* First State Only (0% -> 32%): SRIJIT left of emblem video, BABU right & slightly lower */}
           <div ref={identityRef} className="cinematic-identity">
             <div className="cinematic-upper-label">THE PORTFOLIO</div>
 
             <div className="cinematic-split-frame" aria-label="SRIJIT BABU">
               <h1 className="cinematic-word cinematic-word-left">SRIJIT</h1>
-              <span className="cinematic-flower-slot" aria-hidden="true" />
+              <div className="cinematic-emblem-slot" aria-hidden="true">
+                <video
+                  ref={emblemVideoRef}
+                  className="cinematic-emblem-video"
+                  src="/videos/emblem.mp4#t=4.27"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="auto"
+                  controls={false}
+                  disablePictureInPicture
+                  aria-hidden="true"
+                />
+              </div>
               <h1 className="cinematic-word cinematic-word-right">BABU</h1>
             </div>
 
